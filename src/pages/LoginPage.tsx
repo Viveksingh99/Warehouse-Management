@@ -4,9 +4,9 @@ import { Lock, Warehouse } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-const LOGIN_TIMEOUT_MS = 10_000;
-const MAX_LOGIN_RETRIES = 3;
-const RETRY_DELAY_MS = 1_500;
+const LOGIN_ATTEMPT_TIMEOUT_MS = 15_000;
+const LOGIN_RETRY_BUDGET_MS = 90_000;
+const LOGIN_RETRY_DELAY_MS = 3_000;
 
 function isServerWakeupError(err: unknown): boolean {
   if (err instanceof ApiError) {
@@ -47,9 +47,13 @@ export function LoginPage() {
     setSubmitting(true);
 
     try {
-      for (let attempt = 0; attempt <= MAX_LOGIN_RETRIES; attempt++) {
+      const deadline = Date.now() + LOGIN_RETRY_BUDGET_MS;
+
+      while (true) {
+        const remainingMs = deadline - Date.now();
+        const attemptTimeoutMs = Math.min(LOGIN_ATTEMPT_TIMEOUT_MS, Math.max(remainingMs, 1));
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), LOGIN_TIMEOUT_MS);
+        const timeoutId = window.setTimeout(() => controller.abort(), attemptTimeoutMs);
         try {
           await login(username, password, controller.signal);
           if (mountedRef.current) {
@@ -60,27 +64,32 @@ export function LoginPage() {
         } catch (err) {
           if (!mountedRef.current) return;
 
+          const finalError =
+            err instanceof ApiError
+              ? err.message
+              : 'Unable to sign in. Verify the API server is reachable.';
+
           if (!isServerWakeupError(err)) {
             setStatusMessage(null);
-            setError(
-              err instanceof ApiError
-                ? err.message
-                : 'Unable to sign in. Verify the API server is reachable.',
-            );
+            setError(finalError);
             return;
           }
 
-          if (attempt < MAX_LOGIN_RETRIES) {
-            setStatusMessage('The server is waking up (free-tier hosting). Retrying...');
-            await waitMs(RETRY_DELAY_MS);
-            if (!mountedRef.current) return;
-          } else {
+          const remainingBeforeDelay = deadline - Date.now();
+          if (remainingBeforeDelay <= 0) {
             setStatusMessage(null);
-            setError(
-              err instanceof ApiError
-                ? err.message
-                : 'Unable to sign in. Verify the API server is reachable.',
-            );
+            setError(finalError);
+            return;
+          }
+
+          setStatusMessage('The server is waking up (free-tier hosting). Retrying...');
+          await waitMs(Math.min(LOGIN_RETRY_DELAY_MS, remainingBeforeDelay));
+          if (!mountedRef.current) return;
+
+          if (Date.now() >= deadline) {
+            setStatusMessage(null);
+            setError(finalError);
+            return;
           }
         } finally {
           window.clearTimeout(timeoutId);

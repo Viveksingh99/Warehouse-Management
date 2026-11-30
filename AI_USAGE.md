@@ -24,6 +24,7 @@
 2. **Playwright E2E selector refinement**: Initial Playwright run failed on test #4 (`getByLabel('Role')` matched both table row role selects `Role for ...` and the modal's `Role` select). Scoped dialog selectors to `getByRole('dialog')` and added password-reset verification before re-running (`4/4` passed).
 3. **7-day history carry-forward fix**: `get_seven_day_history()` previously returned `0` occupied for past days without a `DailyOccupancySnapshot` row. Updated it to carry forward the last known `occupied_count` (since occupancy cannot change without a load/unload movement) and added a regression unit test (`8/8` passing).
 4. **Render deployment fixes**: Pinned Python `3.12.10` and `psycopg[binary]>=3.2.10,<3.4`, normalized `CORS_ALLOWED_ORIGINS` to strip accidental path segments, and updated `build.sh` to check all six `EVAL_*` variables before running `seed_demo`.
+5. **Login cold-start retry budget**: Switched `LoginPage.tsx` cold-start retries from a 3-attempt cap to a 90-second elapsed-time retry window (15s per-attempt timeout, 3s retry delay) while keeping non-wake-up auth errors immediate.
 
 ## Remaining Uncertainty
 
