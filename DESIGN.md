@@ -86,6 +86,7 @@ SeedMeta (key='initial_sample_data')
 - **Historical Days (`D-6` through `D-1`)**: Seeded reproducibly once (`SeedMeta`) as `DailyOccupancySnapshot` rows representing end-of-day warehouse occupancy over the prior six days (`[10, 12, 11, 14, 13, 9]` occupied out of 24).
 - **Current Day (`Today`)**: Computed dynamically from live active `STORED` pallets and synced whenever any Load or Unload occurs. Consequently, loading or unloading a pallet immediately updates both the KPI cards and today's stacked bar in the 7-day chart.
 - **Idempotent Seeding**: `python manage.py seed_demo` updates the three demo accounts (`EVAL_*` credentials) idempotently, ensures the 25 locations and shuttle `SH-01` exist, and seeds sample pallets/history only on the first run (`SeedMeta` guard) so repeated setup preserves non-demo accounts and live stock changes.
+- Days with no load/unload activity have no snapshot row; the API carries forward the last known end-of-day occupied value for those days, since occupancy cannot change without a movement. Today's bar is always computed live.
 
 ---
 
