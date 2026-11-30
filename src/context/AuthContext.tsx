@@ -12,7 +12,7 @@ import type { User } from '../types/warehouse';
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<User>;
+  login: (username: string, password: string, signal?: AbortSignal) => Promise<User>;
   logout: () => void;
 }
 
@@ -77,12 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string): Promise<User> => {
-    const data = await loginRequest(username.trim(), password);
-    setStoredSession(data.access, data.refresh, JSON.stringify(data.user));
-    setUser(data.user);
-    return data.user;
-  }, []);
+  const login = useCallback(
+    async (username: string, password: string, signal?: AbortSignal): Promise<User> => {
+      const data = await loginRequest(username.trim(), password, signal);
+      setStoredSession(data.access, data.refresh, JSON.stringify(data.user));
+      setUser(data.user);
+      return data.user;
+    },
+    [],
+  );
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>

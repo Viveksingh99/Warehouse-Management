@@ -1,8 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Lock, Warehouse } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+
+const LOGIN_TIMEOUT_MS = 10_000;
+const MAX_LOGIN_RETRIES = 3;
+const RETRY_DELAY_MS = 1_500;
+
+function isServerWakeupError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  return true;
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -10,7 +25,16 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   if (user) {
     return <Navigate to="/" replace />;
@@ -19,18 +43,53 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setStatusMessage(null);
     setSubmitting(true);
+
     try {
-      await login(username, password);
-      navigate('/', { replace: true });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError('Unable to sign in. Verify the API server is reachable.');
+      for (let attempt = 0; attempt <= MAX_LOGIN_RETRIES; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), LOGIN_TIMEOUT_MS);
+        try {
+          await login(username, password, controller.signal);
+          if (mountedRef.current) {
+            setStatusMessage(null);
+            navigate('/', { replace: true });
+          }
+          return;
+        } catch (err) {
+          if (!mountedRef.current) return;
+
+          if (!isServerWakeupError(err)) {
+            setStatusMessage(null);
+            setError(
+              err instanceof ApiError
+                ? err.message
+                : 'Unable to sign in. Verify the API server is reachable.',
+            );
+            return;
+          }
+
+          if (attempt < MAX_LOGIN_RETRIES) {
+            setStatusMessage('The server is waking up (free-tier hosting). Retrying...');
+            await waitMs(RETRY_DELAY_MS);
+            if (!mountedRef.current) return;
+          } else {
+            setStatusMessage(null);
+            setError(
+              err instanceof ApiError
+                ? err.message
+                : 'Unable to sign in. Verify the API server is reachable.',
+            );
+          }
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
       }
     } finally {
-      setSubmitting(false);
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -50,6 +109,16 @@ export function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {statusMessage && (
+            <div
+              role="status"
+              data-testid="login-status"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
+            >
+              {statusMessage}
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"

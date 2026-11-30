@@ -16,10 +16,15 @@ export interface LoginResponse {
   user: User;
 }
 
-export function loginRequest(username: string, password: string): Promise<LoginResponse> {
+export function loginRequest(
+  username: string,
+  password: string,
+  signal?: AbortSignal,
+): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/auth/login/', {
     method: 'POST',
     skipAuth: true,
+    signal,
     body: JSON.stringify({ username, password }),
   });
 }
