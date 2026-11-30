@@ -89,7 +89,7 @@ Hosted passwords are submitted separately in the assessment form and are never c
 python manage.py test
 ```
 
-- **Recorded result**: `7` tests ran, `7` passed (`OK` in `19.191s`) covering `/health/`, role permissions, load/unload constraints, duplicate pallet rejection, token-version invalidation on password reset/role change, and `seed_demo` idempotency.
+- **Recorded result**: `8` tests ran, `8` passed (`OK` in `19.719s`) covering `/health/`, role permissions, load/unload constraints, duplicate pallet rejection, token-version invalidation on password reset/role change, `seed_demo` idempotency, and 7-day occupancy carry-forward.
 
 ### End-to-End Playwright (`warehouse-ui`)
 
@@ -100,7 +100,7 @@ npx playwright install chromium   # once on a fresh machine
 npm test
 ```
 
-- **Recorded result**: `4` Chromium tests ran, `4` passed (`20.0s`), producing a full JSON report at `PLAYWRIGHT_JSON_OUTPUT_FILE`:
+- **Recorded result**: `4` Chromium tests ran, `4` passed (`18.2s`), producing a full JSON report at `PLAYWRIGHT_JSON_OUTPUT_FILE`:
   1. Technician load, inspect, duplicate-pallet rejection (`409`), and unload back to A1
   2. Cross-session real-time sync between Technician and Auditor browser contexts within 5 seconds
   3. Auditor read-only enforcement, Shuttle Status telemetry (`SH-01`), and 7-day Auditor Dashboard inspection
